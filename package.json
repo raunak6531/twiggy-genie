@@ -1,0 +1,36 @@
+{
+  "name": "twiggy-genie",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "npm run build -w @twiggy/shared && concurrently -n shared,api,web -c cyan,green,magenta \"npm run dev -w @twiggy/shared\" \"npm run dev -w @twiggy/api\" \"npm run dev -w @twiggy/web\"",
+    "build": "npm run build -w @twiggy/shared && npm run build -w @twiggy/api && npm run build -w @twiggy/web",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run build -w @twiggy/shared && npm run typecheck -w @twiggy/api && npm run typecheck -w @twiggy/web",
+    "test": "npm run build -w @twiggy/shared && vitest run",
+    "db:migrate": "npm run build -w @twiggy/shared && npm run db:migrate -w @twiggy/api",
+    "db:seed": "npm run build -w @twiggy/shared && npm run db:seed -w @twiggy/api",
+    "db:validate": "npm run build -w @twiggy/shared && npm run db:validate -w @twiggy/api",
+    "eval": "npm run build -w @twiggy/shared && npx tsx scripts/eval.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.0.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

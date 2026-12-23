@@ -1,0 +1,55 @@
+# Render Blueprint for Twiggy Genie Backend API & Remote Streamable HTTP MCP Server
+# Monorepo build context MUST stay at repository root because apps/api depends on packages/shared.
+# Zero secrets are stored here: DATABASE_URL, GEMINI_API_KEY, and CORS_ORIGIN are supplied in Render Dashboard.
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: node
+    plan: free
+    rootDir: .
+    buildCommand: npm ci && npm run build -w @twiggy/shared && npm run build -w @twiggy/api
+    startCommand: node apps/api/dist/index.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_SSL
+        value: "true"
+      - key: EVAL_TOKEN_ENABLED
+        value: "true"
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: JWT_EXPIRES_IN
+        value: 24h
+      - key: DELIVERY_FEE_INR
+        value: "30"
+      - key: TAX_RATE_PERCENT
+        value: "5"
+      - key: CONFIRMATION_TTL_MINUTES
+        value: "5"
+      - key: LIFECYCLE_AUTO_ADVANCE
+        value: "true"
+      - key: LIFECYCLE_ACCEPTED_SEC
+        value: "10"
+      - key: LIFECYCLE_PREPARING_SEC
+        value: "25"
+      - key: LIFECYCLE_OUT_FOR_DELIVERY_SEC
+        value: "45"
+      - key: LIFECYCLE_DELIVERED_SEC
+        value: "70"
+      - key: ENABLE_LIFECYCLE_ADVANCE_ENDPOINT
+        value: "false"
+      # Render generates a strong secret on first deploy.
+      - key: JWT_SECRET
+        generateValue: true
+      # Supply manually in Render Dashboard (never commit real values):
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      # Set to your deployed Vercel frontend URL (comma-separate multiple origins if needed):
+      # Example: https://twiggy-genie.vercel.app
+      - key: CORS_ORIGIN
+        sync: false
+      # Optional: MCP_SERVER_URL automatically defaults to http://127.0.0.1:${PORT}/mcp at runtime.

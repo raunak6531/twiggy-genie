@@ -1,0 +1,77 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --color-evergreen: #17241d;
+  --color-evergreen-soft: #203128;
+  --color-evergreen-muted: #2d4237;
+  --color-porcelain: #f2efe7;
+  --color-porcelain-deep: #e8e3d7;
+  --color-graphite: #252722;
+  --color-graphite-muted: #5d6157;
+  --color-graphite-subtle: #82867c;
+  --color-copper: #c96d4d;
+  --color-copper-soft: #f4e5de;
+  --color-sage: #d9e1d5;
+  --color-sage-deep: #3d5940;
+  --color-pure: #ffffff;
+
+  --font-sans: var(--font-geist-sans), 'Geist', system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-instrument-serif), 'Instrument Serif', Georgia, serif;
+}
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #f2efe7;
+  --bg-sidebar: #17241d;
+  --bg-surface: #ffffff;
+  --text-primary: #252722;
+  --text-secondary: #5d6157;
+  --accent-copper: #c96d4d;
+  --accent-sage: #d9e1d5;
+  --border-subtle: rgba(37, 39, 34, 0.1);
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Subtle custom scrollbars for refined editorial panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(37, 39, 34, 0.16);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(37, 39, 34, 0.28);
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
