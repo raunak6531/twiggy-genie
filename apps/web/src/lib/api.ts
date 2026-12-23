@@ -435,3 +435,82 @@ export async function streamChatMessage(params: {
   const tail = buffer.trim();
   if (tail) dispatchBlock(tail);
 }
+
+export interface HealthCheckResult {
+  ok: boolean;
+  databaseStatus?: string;
+}
+
+/**
+ * Single safe, read-only GET /health probe with timeout.
+ */
+export async function checkBackendHealth(
+  timeoutMs = 5000,
+  signal?: AbortSignal,
+): Promise<HealthCheckResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onParentAbort = () => controller.abort();
+  signal?.addEventListener('abort', onParentAbort, { once: true });
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/health`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) return { ok: false };
+    const json = (await res.json().catch(() => ({}))) as {
+      status?: string;
+      database?: { status?: string };
+    };
+    return {
+      ok: json.status === 'ok',
+      databaseStatus: json.database?.status,
+    };
+  } catch {
+    return { ok: false };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onParentAbort);
+  }
+}
+
+/**
+ * Bounded exponential-backoff retry strictly for safe read-only GET /health cold-start waking.
+ * Never used for non-idempotent mutations (orders, cart edits, or chat).
+ */
+export async function wakeBackendWithBackoff(options: {
+  signal?: AbortSignal;
+  onWaking?: (attempt: number) => void;
+  maxAttempts?: number;
+}): Promise<boolean> {
+  const maxAttempts = options.maxAttempts ?? 6;
+  const delaysMs = [0, 2000, 4000, 6000, 8000, 10000];
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (options.signal?.aborted) return false;
+    const waitMs = delaysMs[Math.min(attempt - 1, delaysMs.length - 1)] ?? 10000;
+    if (waitMs > 0) {
+      options.onWaking?.(attempt);
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, waitMs);
+        options.signal?.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(timer);
+            resolve();
+          },
+          { once: true },
+        );
+      });
+    }
+    if (options.signal?.aborted) return false;
+
+    const result = await checkBackendHealth(6000, options.signal);
+    if (result.ok) return true;
+    if (attempt === 1) options.onWaking?.(attempt);
+  }
+
+  return false;
+}

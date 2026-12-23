@@ -94,31 +94,63 @@ export function convertMcpToolsToGeminiDeclarations(
   return declarations;
 }
 
+const MAX_CONNECT_ATTEMPTS = 3;
+
+function isTransientConnectError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err ?? '');
+  return /ECONNREFUSED|ECONNRESET|ETIMEDOUT|fetch failed|network|timeout|502|503|504|temporarily unavailable/i.test(
+    message,
+  );
+}
+
 /**
  * Connects Genie to the real Streamable HTTP /mcp endpoint using the user's verified Bearer JWT.
  * Never bypasses /mcp by importing internal domain services.
+ *
+ * Safe retry policy: ONLY connection init & listTools() retry on transient failures (cold starts / blips).
+ * Tool calls (`callTool`) are NEVER blindly retried so mutations cannot replay accidentally.
  */
 export async function connectGenieMcpClient(
   bearerToken: string,
   mcpUrl: string = env.MCP_SERVER_URL,
 ): Promise<GenieMcpConnection> {
-  const client = new Client({
-    name: 'twiggy-genie-agent',
-    version: '1.0.0',
-  });
+  let client: Client | null = null;
+  let listed: Awaited<ReturnType<Client['listTools']>> | null = null;
+  let lastErr: unknown;
 
-  const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
-    requestInit: {
-      headers: {
-        Authorization: `Bearer ${bearerToken}`,
+  for (let attempt = 1; attempt <= MAX_CONNECT_ATTEMPTS; attempt++) {
+    const candidate = new Client({
+      name: 'twiggy-genie-agent',
+      version: '1.0.0',
+    });
+    const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
+      requestInit: {
+        headers: {
+          Authorization: `Bearer ${bearerToken}`,
+        },
       },
-    },
-  });
+    });
 
-  await client.connect(transport);
+    try {
+      await candidate.connect(transport);
+      listed = await candidate.listTools();
+      client = candidate;
+      break;
+    } catch (err) {
+      lastErr = err;
+      await candidate.close().catch(() => undefined);
+      if (!isTransientConnectError(err) || attempt === MAX_CONNECT_ATTEMPTS) {
+        throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+    }
+  }
+
+  if (!client || !listed) {
+    throw lastErr ?? new Error('Unable to connect to MCP server.');
+  }
 
   try {
-    const listed = await client.listTools();
     const tools = convertMcpToolsToGeminiDeclarations(listed.tools);
 
     return {

@@ -1,15 +1,24 @@
 # Twiggy Genie — Production Deployment Guide
 
-Target architecture:
-- **Frontend:** Vercel (`apps/web`, Next.js 16)
-- **Backend + Remote MCP Server:** Render (`apps/api`, Node.js 22 + Express 5 + `/mcp`)
-- **Database:** Supabase PostgreSQL (already migrated & seeded with 120 restaurants / 3,000 dishes)
-- **AI Model:** Google AI Studio (`GEMINI_API_KEY` server-side only)
+Target architecture (**100% Free Tier — no paid plans, billing, or payment methods required**):
 
-> **Free-tier availability warning (January 31 requirement):**
-> - **Render Free** spins down after 15 minutes idle (30–60s cold start). Pre-warm `/health` before evaluation, or upgrade to Render Starter for always-on hosting.
-> - **Supabase Free** pauses after 7 days of inactivity — keep the database active through January 31.
-> - **Google AI Studio Free Tier** enforces RPM/RPD limits. `gemini-3.5-flash-lite` is set as default in `render.yaml` because it stayed stable across all 40 live evaluation intents.
+| Layer | Platform & Exact Plan | Cost | Free-Tier Limits & Notes |
+| --- | --- | --- | --- |
+| Frontend (`apps/web`) | **Vercel Hobby** | $0 | Generous static/edge bandwidth; non-commercial hobby use |
+| Backend + `/mcp` (`apps/api`) | **Render Free (`plan: free`)** | $0 | Spins down after 15 min idle (30–60s cold start); 750 hrs/month; ephemeral filesystem (nothing persisted on disk) |
+| Database | **Supabase Free** | $0 | 500 MB PostgreSQL; pauses after 7 days of inactivity; holds 100% of users, carts, conversations, and orders |
+| AI Model | **Google AI Studio Free Tier** (`gemini-3.5-flash-lite`) | $0 | No-billing key; subject to RPM/RPD quotas and model availability |
+
+> **Zero-billing policy:** No resource in `render.yaml` uses Starter, Standard, Pro, persistent disks, managed Redis, or managed Postgres. Never attach a payment method or enable billing.
+
+### Cold-Start Handling & Safe Recovery
+- **Frontend cold-start UX:** On load, `AppShell` runs `GET /health` with bounded exponential backoff (up to 6 attempts: 0s, 2s, 4s, 6s, 8s, 10s) and shows **`Waking up Twiggy...`** until the Render Free container responds.
+- **No blind mutation retries:** Order placement, high-value confirmation, cart mutations, and chat sends are **never** automatically retried.
+- **MCP initialization retry:** `connectGenieMcpClient()` retries only safe connection init + `listTools()` up to 3 times on transient blips; `callTool()` mutations are never blindly replayed.
+- **Recovery instructions:**
+  1. **Render asleep (slow first request):** Hit `https://<api>.onrender.com/health` and wait 30–60s, or simply wait on the `Waking up Twiggy...` banner in the UI.
+  2. **Supabase paused (after 7 idle days):** Open Supabase Dashboard → select project → click **Restore project** (all seeded data and schema are preserved).
+  3. **Gemini rate limit / 503 spike:** Switch `GEMINI_MODEL` in Render Dashboard to another available free-tier model (e.g., `gemini-3.1-flash-lite` or `gemini-3.5-flash-lite`) and restart.
 
 ---
 

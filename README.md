@@ -305,7 +305,11 @@ npm run eval
 ## Known Limitations
 
 - **Deployment status:** Production Vercel/Render deployments have not yet been executed (awaiting deployment settings approval and service URLs).
-- **Free-tier hosting availability (January 31 requirement):** Render Free Web Services sleep after 15 minutes idle (30–60s cold start), and Supabase Free projects pause after 7 days idle.
+- **Free-tier hosting availability (100% Free Stack — no paid plans):**
+  - **Render Free (`plan: free`):** Sleeps after 15 minutes idle (30–60s cold start). The frontend detects cold starts via safe `GET /health` retries (`Waking up Twiggy...`) without ever retrying non-idempotent orders.
+  - **Supabase Free:** Pauses after 7 days idle (unpause in Supabase Dashboard if needed); holds 100% of persistent user, cart, conversation, and order data.
+  - **Vercel Hobby:** $0 hosting for `apps/web`.
+  - **Gemini Free Tier (`gemini-3.5-flash-lite`):** No billing required; subject to RPM/RPD quotas and model availability. See [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) for recovery instructions.
 - **Gemini model availability:** `gemini-3.8-flash` experienced intermittent Google-side `503` high-demand spikes during testing; `gemini-3.5-flash-lite` responded reliably across all 40 live evaluation intents.
 - **Database timeout sensitivity:** `apps/api/src/db/pool.ts` currently uses `connectionTimeoutMillis: 5_000`, which caused 2/40 transient `/mcp` auth timeouts over remote Supabase.
 - **Browser automation tooling:** Automated UI screenshots and `R063` variant click checks were performed via local headless Chrome CDP (`docs/screenshots/`); interactive modal flows should be manually spot-checked on the deployed URL once live.

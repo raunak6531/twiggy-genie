@@ -13,7 +13,8 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { wakeBackendWithBackoff } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
 import { BrandMark, getInitials } from './BrandMark';
@@ -40,6 +41,25 @@ export function AppShell({
   const router = useRouter();
   const { user, conversations, logout } = useAuth();
   const { cart, mobileCartOpen, setMobileCartOpen } = useCart();
+  const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'waking' | 'offline'>(
+    'checking',
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      const ok = await wakeBackendWithBackoff({
+        signal: controller.signal,
+        onWaking: () => {
+          if (!controller.signal.aborted) setBackendStatus('waking');
+        },
+      });
+      if (!controller.signal.aborted) {
+        setBackendStatus(ok ? 'online' : 'offline');
+      }
+    })();
+    return () => controller.abort();
+  }, []);
 
   const handleNewChat = () => {
     if (onNewChat) {
@@ -188,9 +208,40 @@ export function AppShell({
             Food, without the friction.
           </div>
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8E3D7] px-3 py-1 text-[11px] font-medium text-[#252722]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#3D5940]" />
-              Online
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium ${
+                backendStatus === 'waking'
+                  ? 'bg-[#F4E5DE] text-[#85402A]'
+                  : backendStatus === 'offline'
+                    ? 'bg-[#F4E5DE] text-[#85402A]'
+                    : 'bg-[#E8E3D7] text-[#252722]'
+              }`}
+              title={
+                backendStatus === 'waking'
+                  ? 'Free-tier backend is waking from sleep (typically 30–60s).'
+                  : backendStatus === 'offline'
+                    ? 'Backend unreachable right now. Refresh to retry safe health check.'
+                    : 'Connected to Twiggy API'
+              }
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  backendStatus === 'online'
+                    ? 'bg-[#3D5940]'
+                    : backendStatus === 'waking'
+                      ? 'animate-pulse bg-[#C96D4D]'
+                      : backendStatus === 'offline'
+                        ? 'bg-[#B33F2A]'
+                        : 'animate-pulse bg-[#82867C]'
+                }`}
+              />
+              {backendStatus === 'waking'
+                ? 'Waking up Twiggy...'
+                : backendStatus === 'offline'
+                  ? 'Offline'
+                  : backendStatus === 'checking'
+                    ? 'Connecting...'
+                    : 'Online'}
             </span>
             {showCartPanel ? (
               <button
@@ -220,6 +271,25 @@ export function AppShell({
             )}
           </div>
         </header>
+
+        {backendStatus === 'waking' ? (
+          <div
+            role="status"
+            className="border-b border-[#C96D4D]/25 bg-[#F4E5DE]/80 px-4 py-2 text-center text-xs text-[#7D3A24] lg:px-6"
+          >
+            <strong>Waking up Twiggy...</strong> Our free-tier server sleeps when idle and usually
+            takes 30–60 seconds to wake. Safe health checks are retrying automatically — orders are
+            never retried blindly.
+          </div>
+        ) : backendStatus === 'offline' ? (
+          <div
+            role="alert"
+            className="border-b border-[#C96D4D]/35 bg-[#F4E5DE] px-4 py-2 text-center text-xs text-[#7D3A24] lg:px-6"
+          >
+            Twiggy API is currently unavailable. Please refresh in a moment to check readiness
+            again.
+          </div>
+        ) : null}
 
         <div className="flex min-h-0 flex-1">
           <main className="min-w-0 flex-1 pb-20 md:pb-0">{children}</main>

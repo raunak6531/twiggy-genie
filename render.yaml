@@ -1,4 +1,5 @@
 # Render Blueprint for Twiggy Genie Backend API & Remote Streamable HTTP MCP Server
+# 100% FREE TIER ONLY: Explicitly uses `plan: free` — no Starter, Standard, Pro, disks, or paid add-ons.
 # Monorepo build context MUST stay at repository root because apps/api depends on packages/shared.
 # Zero secrets are stored here: DATABASE_URL, GEMINI_API_KEY, and CORS_ORIGIN are supplied in Render Dashboard.
 services:
