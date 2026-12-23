@@ -8,7 +8,7 @@ services:
     runtime: node
     plan: free
     rootDir: .
-    buildCommand: npm ci && npm run build -w @twiggy/shared && npm run build -w @twiggy/api
+    buildCommand: npm ci --include=dev && npm run build -w @twiggy/shared && npm run build -w @twiggy/api && npm prune --omit=dev
     startCommand: node apps/api/dist/index.js
     healthCheckPath: /health
     autoDeploy: true
