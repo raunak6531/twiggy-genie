@@ -299,6 +299,20 @@ export async function buildCartSummary(
   };
 }
 
+export async function invalidatePendingConfirmationsInTx(
+  client: pg.PoolClient,
+  userId: string,
+): Promise<number> {
+  const res = await client.query(
+    `UPDATE order_confirmations
+     SET status = 'SUPERSEDED'
+     WHERE user_id = $1
+       AND status IN ('READY', 'AWAITING_HIGH_VALUE_CONFIRM')`,
+    [userId],
+  );
+  return res.rowCount ?? 0;
+}
+
 export async function clearCartInTx(client: pg.PoolClient, cartId: string): Promise<void> {
   await client.query('DELETE FROM cart_items WHERE cart_id = $1', [cartId]);
   await client.query('DELETE FROM cart_constraints WHERE cart_id = $1', [cartId]);
@@ -335,10 +349,12 @@ export async function mutateCart(
       if (input.constraints) {
         await upsertCartConstraints(client, cart.id, profile.diet, EMPTY_CONSTRAINTS, input.constraints);
       }
+      const invalidatedCount = await invalidatePendingConfirmationsInTx(client, userId);
       await logAudit(client, {
         userId,
         source,
         action: 'cart.clear',
+        metadata: { invalidated_confirmations: invalidatedCount },
       });
       await client.query('COMMIT');
       return buildCartSummary(pool, userId);
@@ -384,11 +400,12 @@ export async function mutateCart(
         await client.query('UPDATE carts SET updated_at = NOW() WHERE id = $1', [cart.id]);
       }
 
+      const invalidatedCount = await invalidatePendingConfirmationsInTx(client, userId);
       await logAudit(client, {
         userId,
         source,
         action: 'cart.remove_item',
-        metadata: { dish_id: dishId },
+        metadata: { dish_id: dishId, invalidated_confirmations: invalidatedCount },
       });
       await client.query('COMMIT');
       return buildCartSummary(pool, userId);
@@ -491,6 +508,9 @@ export async function mutateCart(
     // Revalidate ALL constraints on the resulting cart inside the transaction.
     await buildCartSummary(client, userId, { throwOnLimitViolation: true });
 
+    // Atomically invalidate any outstanding pending confirmations/challenges in the same tx.
+    const invalidatedCount = await invalidatePendingConfirmationsInTx(client, userId);
+
     await logAudit(client, {
       userId,
       source,
@@ -499,6 +519,7 @@ export async function mutateCart(
         dish_id: dish.id,
         restaurant_id: dish.restaurant_id,
         quantity: nextQty,
+        invalidated_confirmations: invalidatedCount,
       },
     });
 

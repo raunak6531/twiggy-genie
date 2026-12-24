@@ -479,7 +479,7 @@ describe.skipIf(!hasDatabaseUrl)('Milestone 2 REST API & Supabase integration te
       });
       expect(badAddrPreview.status).toBe(403);
 
-      // Cart modification after preview rejects placement with CART_MODIFIED.
+      // Cart modification after preview proactively supersedes conf1 -> 409 INVALID_CONFIRMATION.
       await api('/api/cart/items/D0001', {
         method: 'PATCH',
         token: userA.token,
@@ -491,7 +491,7 @@ describe.skipIf(!hasDatabaseUrl)('Milestone 2 REST API & Supabase integration te
         body: { confirmation_id: conf1 },
       });
       expect(modifiedPlace.status).toBe(409);
-      expect((modifiedPlace.body.error as { code: string }).code).toBe('CART_MODIFIED');
+      expect((modifiedPlace.body.error as { code: string }).code).toBe('INVALID_CONFIRMATION');
 
       // Reset qty back to 1, preview fresh confirmation, force-expire it in DB -> 410.
       await api('/api/cart/items/D0001', {

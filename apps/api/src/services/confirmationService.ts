@@ -172,20 +172,22 @@ export async function createPreviewConfirmation(
   try {
     await client.query('BEGIN');
 
+    // Canonical lock order (carts -> order_confirmations) serializes previews with cart mutations.
+    const lockedCartRes = await client.query<{ id: string }>(
+      'SELECT id FROM carts WHERE user_id = $1 FOR UPDATE',
+      [userId],
+    );
+    const lockedCartId = lockedCartRes.rows[0]?.id;
+
     if (input.constraints) {
       const profile = await getUserProfile(userId, client);
-      const cartRes = await client.query<{ id: string }>(
-        'SELECT id FROM carts WHERE user_id = $1 FOR UPDATE',
-        [userId],
-      );
-      const cartId = cartRes.rows[0]?.id;
-      if (!cartId) {
+      if (!lockedCartId) {
         throw new AppError('VALIDATION_ERROR', 400, 'Your cart is empty.');
       }
       const existingConstraints = await buildCartSummary(client, userId);
       await upsertCartConstraints(
         client,
-        cartId,
+        lockedCartId,
         profile.diet,
         existingConstraints.cart_constraints,
         input.constraints,
@@ -299,6 +301,9 @@ export async function confirmHighValueChallenge(
 
   try {
     await client.query('BEGIN');
+
+    // Canonical lock order (carts -> order_confirmations) prevents deadlocks with mutateCart.
+    await client.query('SELECT id FROM carts WHERE user_id = $1 FOR UPDATE', [userId]);
 
     const res = await client.query<ConfirmationDbRow>(
       `SELECT *
@@ -467,6 +472,9 @@ export async function consumeReadyConfirmation(
   confirmation: ConfirmationDbRow;
   cart: CartSummary;
 }> {
+  // Canonical lock order (carts -> order_confirmations) prevents deadlocks with mutateCart.
+  await client.query('SELECT id FROM carts WHERE user_id = $1 FOR UPDATE', [userId]);
+
   const res = await client.query<ConfirmationDbRow>(
     `SELECT *
      FROM order_confirmations
