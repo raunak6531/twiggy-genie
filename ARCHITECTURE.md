@@ -312,26 +312,31 @@ Automated static tests guarantee zero direct imports of `catalogService`, `cartS
 
 ---
 
-## Proposed Deployment Architecture (Milestone 6 — Phase 3)
+## Deployed Production Architecture (100% Free Tier)
+
+- **GitHub:** https://github.com/raunak6531/twiggy-genie
+- **Frontend (Vercel Hobby):** https://twiggy-genie-rouge.vercel.app
+- **Backend + `/mcp` (Render Free):** https://twiggy-genie-api-c3s2.onrender.com
 
 ```mermaid
 flowchart LR
-    Browser["User Browser"] -->|HTTPS| Vercel["Vercel (apps/web Next.js 16)"]
-    Vercel -->|"REST + SSE (/api/*) + Bearer JWT"| Render["Render (apps/api Express + /mcp)"]
+    Browser["User Browser"] -->|HTTPS| Vercel["Vercel Hobby (apps/web Next.js 16)"]
+    Vercel -->|"REST + SSE (/api/*) + Bearer JWT"| Render["Render Free (apps/api Express + /mcp)"]
     ExtClient["External MCP Clients / Evaluators"] -->|"Streamable HTTP HTTPS (/mcp)"| Render
-    Render -->|"Interactions API (HTTPS)"| Gemini["Google AI Studio (Gemini)"]
-    Render -->|"SSL Pooled SQL"| Supabase["Supabase PostgreSQL (13 tables + ledger)"]
+    Render -->|"Interactions API (HTTPS)"| Gemini["Google AI Studio Free Tier (gemini-3.5-flash-lite)"]
+    Render -->|"SSL Pooled SQL (15s timeout, keepAlive)"| Supabase["Supabase Free PostgreSQL (13 tables + ledger)"]
 ```
 
-### Required Pre-Deploy Hardening Checklist (proposed — awaiting approval)
-1. **`apps/api/src/routes/authRoutes.ts`:** Change production auth cookie to `sameSite: 'none', secure: true` (matching `clearCookie`) for cross-site Vercel ↔ Render cookie auth alongside `Authorization: Bearer`.
-2. **`apps/api/src/app.ts`:** Add `app.set('trust proxy', 1)` so Express handles Render's HTTPS proxy headers accurately.
-3. **`apps/api/src/config/env.ts`:** Default `MCP_SERVER_URL` to `http://127.0.0.1:${PORT}/mcp` (or set explicitly on Render) since Render assigns `PORT` dynamically.
-4. **`apps/api/src/db/pool.ts`:** Increase `connectionTimeoutMillis` from `5_000` to `15_000` and enable `keepAlive: true` to eliminate the 2/40 transient remote Supabase auth timeouts seen during live eval.
-5. **Render config:** Root `.`, Build `npm ci && npm run build -w @twiggy/shared && npm run build -w @twiggy/api`, Start `node apps/api/dist/index.js`, Health Check `/health`, `NODE_ENV=production`, `CORS_ORIGIN=https://<app>.vercel.app`, `DATABASE_URL`, `DATABASE_SSL=true`, `JWT_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`.
-6. **Vercel config:** Root Directory `apps/web`, Framework `Next.js`, Install `npm install` (workspace root), Env `NEXT_PUBLIC_API_URL=https://<api>.onrender.com` (build-time, zero localhost URLs in production bundles).
+### Production Hardening Implemented & Deployed
+1. **`apps/api/src/routes/authRoutes.ts`:** Production auth cookies use `SameSite=None; Secure; HttpOnly` (matching `clearCookie`) for cross-site Vercel ↔ Render auth alongside `Authorization: Bearer`.
+2. **`apps/api/src/app.ts`:** `app.set('trust proxy', 1)` enabled for Render's reverse proxy headers.
+3. **`apps/api/src/config/env.ts`:** `MCP_SERVER_URL` derives `http://127.0.0.1:${PORT}/mcp` dynamically from runtime `PORT` when unset.
+4. **`apps/api/src/db/pool.ts` & `authService.ts`:** `connectionTimeoutMillis: 15_000`, `keepAlive: true`, and read-only transient retry (`queryReadWithRetry`) on `/mcp` JWT user lookup.
+5. **Stage B confirmation hardening (`9b472a1`):** `cartService.mutateCart()` atomically marks `READY` / `AWAITING_HIGH_VALUE_CONFIRM` rows as `SUPERSEDED` inside the cart transaction on every successful mutation (closing A→B→A cart-restore reuse), and `confirmationService.ts` enforces canonical `carts → order_confirmations` lock ordering.
+6. **Render config (`render.yaml`, `plan: free`):** Root `.`, Build `npm ci --include=dev && npm run build -w @twiggy/shared && npm run build -w @twiggy/api && npm prune --omit=dev`, Start `node apps/api/dist/index.js`, Health Check `/health`, `ENABLE_LIFECYCLE_ADVANCE_ENDPOINT="false"`, `EVAL_TOKEN_ENABLED="true"`, `LIFECYCLE_AUTO_ADVANCE="true"` (`10/25/45/70s`), `GEMINI_MODEL=gemini-3.5-flash-lite`.
+7. **Vercel config:** Root Directory `apps/web`, Framework `Next.js`, build-time `NEXT_PUBLIC_API_URL=https://twiggy-genie-api-c3s2.onrender.com`.
 
-### Free-Tier Hosting Caveats (January 31 Requirement)
-- **Render Free:** Spins down after 15 minutes idle; first wake-up takes 30–60s (may cause cold-start timeouts for automated evaluators). Consider Render Starter (always-on) or pre-warming `/health` before evaluation windows.
-- **Supabase Free:** Pauses after 7 days of inactivity; keep active prior to January 31.
-- **Google AI Studio Free Tier:** Subject to RPM/RPD quotas and intermittent `503` spikes on `gemini-3.8-flash`; `gemini-3.5-flash-lite` is verified reliable for live demos and evaluation.
+### Free-Tier Hosting Notes
+- **Render Free:** Spins down after 15 minutes idle (30–60s cold start; frontend handles safely via `GET /health` retries showing `Waking up Twiggy...` without blindly retrying mutations).
+- **Supabase Free:** Pauses after 7 days of inactivity; holds 100% of persistent state.
+- **Google AI Studio Free Tier:** Subject to RPM/RPD quotas; `gemini-3.5-flash-lite` is deployed on Render for reliability (`gemini-3.8-flash` local default saw intermittent `503` spikes).

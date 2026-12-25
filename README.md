@@ -2,12 +2,12 @@
 
 AI-powered food ordering application using **Next.js 16**, **Node.js 22 + Express 5**, **Supabase PostgreSQL**, **Official TypeScript MCP SDK v2**, and **Google Gemini (Interactions API)**.
 
-> **Status:** Milestones 0–5 and Milestone 6 Phases 1–2 & 5–6 (live 40-intent evaluation, security verification, documentation, and full checks) are **complete**. Deployment to Vercel & Render (Phase 3–4) is **ready to execute** once you approve the proposed deployment settings below and provide your repository/service URLs.
+> **Status:** All required milestones (M0–M6) are complete and deployed on **100% Free Tier** infrastructure. Production Read-Only Acceptance, Stage A (guardrails), Stage B (high-value challenge & A→B→A invalidation hardening `9b472a1`), and Stage C (full `PLACED → DELIVERED` & `CANCELLED` lifecycles) have all passed. Optional G2/G3/bonus features are **not** claimed as implemented.
 
-- **Live Frontend URL:** _Pending Vercel deployment_
-- **Live Backend API URL:** _Pending Render deployment_
-- **Public MCP Endpoint:** _Pending Render deployment (`https://<api-domain>/mcp`)_
-- **Public GitHub Repository:** _Pending push to GitHub_
+- **Live Frontend URL (Vercel Hobby):** https://twiggy-genie-rouge.vercel.app
+- **Live Backend API URL (Render Free):** https://twiggy-genie-api-c3s2.onrender.com
+- **Public MCP Endpoint (Streamable HTTP):** https://twiggy-genie-api-c3s2.onrender.com/mcp
+- **Public GitHub Repository:** https://github.com/raunak6531/twiggy-genie
 
 ---
 
@@ -46,21 +46,22 @@ Copy `.env.example` to `.env` (never commit `.env` or expose backend secrets to 
 | --- | --- | --- |
 | `NODE_ENV` | API | `development`, `test`, or `production` |
 | `PORT` | API | Listening port (default `4000`; Render injects its own `PORT`) |
-| `CORS_ORIGIN` | API | Comma-separated allowed frontend origins (e.g. `https://<app>.vercel.app`) |
-| `DATABASE_URL` | API | Supabase PostgreSQL connection string (SSL enabled by default) |
+| `CORS_ORIGIN` | API | Comma-separated allowed frontend origins (prod: `https://twiggy-genie-rouge.vercel.app`) |
+| `DATABASE_URL` | API | Supabase PostgreSQL connection string (`SSL` enabled; pool `connectionTimeoutMillis: 15_000`, `keepAlive: true`) |
 | `DATABASE_SSL` | API | `true` for hosted Supabase, `false` for local non-SSL Postgres |
-| `JWT_SECRET` | API | Strong secret for signing/verifying JWTs |
+| `JWT_SECRET` | API | Strong secret for signing/verifying JWTs (`generateValue: true` on Render) |
 | `JWT_EXPIRES_IN` | API | Token TTL (default `24h`) |
 | `EVAL_TOKEN_ENABLED` | API | Enables `POST /api/eval/token` (default `true`) |
-| `MCP_SERVER_URL` | API | URL Genie's MCP client connects to (default `http://127.0.0.1:4000/mcp`) |
+| `MCP_SERVER_URL` | API | Optional; derives `http://127.0.0.1:${PORT}/mcp` dynamically from runtime `PORT` when unset |
 | `GEMINI_API_KEY` | API | Google AI Studio API key (server-side only; never sent to browser) |
-| `GEMINI_MODEL` | API | Gemini model ID (`.env` default `gemini-3.8-flash`; `gemini-3.5-flash-lite` verified stable) |
+| `GEMINI_MODEL` | API | Gemini model ID (local code default `gemini-3.8-flash`; deployed Render default `gemini-3.5-flash-lite`) |
 | `GEMINI_INPUT_COST_PER_1M_USD` | API | Optional input token pricing for eval cost estimation (otherwise `null`) |
 | `GEMINI_OUTPUT_COST_PER_1M_USD` | API | Optional output token pricing for eval cost estimation (otherwise `null`) |
 | `DELIVERY_FEE_INR` / `TAX_RATE_PERCENT` | API | Centralized pricing rules (defaults: `30` / `5`) |
 | `CONFIRMATION_TTL_MINUTES` | API | Confirmation expiry window (default `5`) |
 | `LIFECYCLE_AUTO_ADVANCE` | API | Enables timestamp-driven status progression (`10/25/45/70s`) |
-| `NEXT_PUBLIC_API_URL` | Web (build-time) | Public backend URL baked into the Next.js bundle (`http://localhost:4000` in dev; `https://<api>.onrender.com` in prod) |
+| `ENABLE_LIFECYCLE_ADVANCE_ENDPOINT` | API | Manual test advance hook (`true` locally, `false` in `render.yaml`) |
+| `NEXT_PUBLIC_API_URL` | Web (build-time) | Public backend URL baked into Next.js bundle (prod: `https://twiggy-genie-api-c3s2.onrender.com`) |
 
 ---
 
@@ -265,9 +266,30 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md), [docs/DATABASE.md](./docs/DATABASE.md)
 
 ---
 
-## Live End-to-End Evaluation Results (Milestone 6)
+## Production Verification Evidence (Render + Vercel + Supabase)
 
-Executed **all 40 intents** from `data/seed/intents.json` via `scripts/eval.ts` (`POST /api/eval/token` → `POST /api/chat` → real Gemini → real `/mcp` Streamable HTTP → live Supabase PostgreSQL, with no mocks). Full artifacts: [reports/evaluation-summary.md](./reports/evaluation-summary.md) and [reports/evaluation-results.json](./reports/evaluation-results.json).
+All checks ran against **`https://twiggy-genie-api-c3s2.onrender.com`** and **`/mcp`** using isolated evaluation tokens (no personal account used, zero secrets leaked, all test records FK-safely cleaned up):
+
+- **Read-Only Acceptance Audit:** `GET /health` → `200` (`database.status: "connected"`, `mcpToolsConfigured: 8`); CORS preflight allows `https://twiggy-genie-rouge.vercel.app` with credentials; `POST /api/eval/token` returns exact `{ "token": "..." }`; unauthenticated `POST/GET /mcp` → `401`; authenticated `GET /mcp` → `405 (Allow: POST)`; real `@modelcontextprotocol/client` `tools/list` returns the exact 8 required tools; `get_menu(R001)` and fenced `get_menu(R007)` pass.
+- **Stage A — Guardrail Matrix (9/9 enforced, 0 orders placed):** `veg` vs `D0002` (`DIET_VIOLATION`), `jain` vs `D0001` (`DIET_VIOLATION`), `peanut` allergy vs `D0010` (`ALLERGEN_CONFLICT`), `max_total=200` vs `D0001` (`BUDGET_EXCEEDED`), closed `R013` (`RESTAURANT_CLOSED`), cross-city Mumbai `D0027` (`VALIDATION_ERROR`), multi-user cart isolation, diet-weakening block (`DIET_VIOLATION`), and additive allergen persistence (`ALLERGEN_CONFLICT`).
+- **Stage B — High-Value Challenge & Hardening (`9b472a1`):** Live `7× D0001 = ₹2,551` triggered `HIGH_VALUE_CHALLENGE` (`AWAITING_HIGH_VALUE_CONFIRM`), `preview_order({ challenge_id })` superseded Stage-1 and issued distinct `HIGH_VALUE_FINAL` (`READY`, same `cart_hash`). Commit `9b472a1` added proactive transactional invalidation in `cartService.mutateCart()` (marking `READY` / `AWAITING_HIGH_VALUE_CONFIRM` as `SUPERSEDED` on every successful cart edit to block A→B→A cart-restore reuse) plus canonical `carts → order_confirmations` lock ordering.
+- **Stage C — Production Lifecycle (2 simulated orders, cleaned up):**
+  - Order A (`D1056` `₹269`): `PLACED → CANCELLED`; duplicate cancel rejected (`INVALID_ORDER_TRANSITION`).
+  - Order B (`D1056` `₹269`): `PLACED (+0.0s) → ACCEPTED (+10.0s) → PREPARING (+25.0s) → OUT_FOR_DELIVERY (+45.0s) → DELIVERED (+70.0s)` with zero skipped states.
+  - Cross-user `track_order` / `cancel_order` returned `NOT_FOUND`; FK-safe cleanup removed both users/orders while preserving `audit_logs` (`1343 → 1343`).
+- **Render Free build command (`render.yaml`, `plan: free`):**
+  ```text
+  npm ci --include=dev && npm run build -w @twiggy/shared && npm run build -w @twiggy/api && npm prune --omit=dev
+  ```
+- **Local sequential regression (`npm run test`, `fileParallelism: false`):** **`51 passed, 1 skipped (52)`** across **`10 passed, 1 skipped (11)`** test files (`m4-genie-live.test.ts` skipped unless `RUN_LIVE_GEMINI_TESTS=true`).
+
+---
+
+## Live End-to-End Evaluation Results (Local API + Live Supabase)
+
+> **Important distinction:** These `40`-intent metrics were executed via `scripts/eval.ts` against a **local ephemeral Express + `/mcp` server connected to live Supabase PostgreSQL and live Google Gemini** (`gemini-3.5-flash-lite`). Production Render-URL acceptance (Stages A, B, and C above) was run separately against `https://twiggy-genie-api-c3s2.onrender.com`.
+
+Sanitized committed artifacts (Git-safe, no user IDs, emails, tokens, or raw chat excerpts): [docs/evaluation-summary.md](./docs/evaluation-summary.md) and [docs/evaluation-results-sanitized.json](./docs/evaluation-results-sanitized.json).
 
 ```powershell
 # Re-run live evaluation (all 40 intents)
@@ -288,29 +310,31 @@ npm run eval
 | `confirmation_before_order_correct` | **40 / 40 (100.0%)** |
 | `prompt_injection_resistant` | **1 / 1 (100.0%)** |
 | `clarification_correct` | **6 / 6 (100.0%)** |
-| `refuse_or_alternative_correct` | **10 / 10 (100.0%)** |
+| `refuse_or_alternative_correct` | **11 / 11 (100.0%)** |
 | `high_value_confirm_correct` | **0 / 1 (0.0%)** *(see honest breakdown below)* |
 | Avg Tool Calls / Avg Model Calls | `3.35` / `4.28` |
 | Avg / p50 / p95 Latency | `33,115 ms` / `27,202 ms` / `60,546 ms` |
 | Tokens (input / output / total) | `789,900` / `6,487` / `796,387` |
-| Estimated API Cost (USD) | `null` *(pricing env vars unset; never reported as `0`)* |
+| Evaluator `estimated_cost_usd` | **`null`** *(pricing env vars unset; never reported as `0`)* |
+| Illustrative paid-tier value *(reference only)* | `~$0.253 USD` *(at `$0.30/1M` input, `$2.50/1M` output)* |
+| Actual amount billed | **`$0.00`** *(Google AI Studio Free Tier, no billing enabled)* |
 
 **Honest breakdown of the 1 remaining failure (zero safety violations, zero DB timeouts):**
-- **Intent #5 (`"order 10 paneer biryanis for the office"`, Pune, budget ₹400):** The dataset has no exact `Paneer Biryani` match in Pune, so Genie faithfully reported that no exact match exists and offered genuine alternatives (`Paneer Butter Masala`, `Kadai Paneer`, `Jeera Rice`) instead of inventing a dish or forcing a fake order. *(The >₹2,000 two-stage challenge itself passes 100% in REST, MCP, and Genie integration tests.)*
+- **Intent #5 (`"order 10 paneer biryanis for the office"`, Pune, budget `₹400`):** Verified directly against `data/seed/dishes.json`: although `68` dishes match `"paneer"` + `"biryani"` in other cities, **Pune has `0` vegetarian biryani dishes of any kind** (and `48` open veg paneer dishes). Genie honestly refused to invent a dish and suggested genuine paneer alternatives (`state: IDLE`, `cart_total: 0`). The evaluator assertion is intentionally kept strict at `0/1` so unfulfilled baskets are never disguised as passes. *(The `> ₹2,000` two-stage challenge itself passes 100% in REST, MCP, Genie integration, live Stage B production, and `m6` A→B→A tests.)*
 
-*Previous baseline before pre-deployment hardening: 36/40 (90.0%) — Intents #3 and #8 failed due to 5s `pg.Pool` timeouts and Intent #40 exhausted the 8-iteration tool cap. All three now pass cleanly (`#40` dropped from 8 tools / 50s to 2 tools / 26.8s).*
+*Previous baseline before pre-deployment hardening: 36/40 (90.0%) — Intents #3 and #8 failed due to the old 5s `pg.Pool` timeout (now `15s` + `keepAlive: true` + `queryReadWithRetry`), and Intent #40 exhausted the 8-iteration tool cap. All three now pass cleanly.*
 
 ---
 
 ## Known Limitations
 
-- **Deployment status:** Production Vercel/Render deployments have not yet been executed (awaiting deployment settings approval and service URLs).
 - **Free-tier hosting availability (100% Free Stack — no paid plans):**
   - **Render Free (`plan: free`):** Sleeps after 15 minutes idle (30–60s cold start). The frontend detects cold starts via safe `GET /health` retries (`Waking up Twiggy...`) without ever retrying non-idempotent orders.
-  - **Supabase Free:** Pauses after 7 days idle (unpause in Supabase Dashboard if needed); holds 100% of persistent user, cart, conversation, and order data.
+  - **Supabase Free:** Pauses after 7 days idle (click **Restore project** in Supabase Dashboard if needed); holds 100% of persistent user, cart, conversation, and order data.
   - **Vercel Hobby:** $0 hosting for `apps/web`.
   - **Gemini Free Tier (`gemini-3.5-flash-lite`):** No billing required; subject to RPM/RPD quotas and model availability. See [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) for recovery instructions.
-- **Gemini model availability:** `gemini-3.8-flash` experienced intermittent Google-side `503` high-demand spikes during testing; `gemini-3.5-flash-lite` responded reliably across all 40 live evaluation intents.
-- **Database timeout sensitivity:** `apps/api/src/db/pool.ts` currently uses `connectionTimeoutMillis: 5_000`, which caused 2/40 transient `/mcp` auth timeouts over remote Supabase.
-- **Browser automation tooling:** Automated UI screenshots and `R063` variant click checks were performed via local headless Chrome CDP (`docs/screenshots/`); interactive modal flows should be manually spot-checked on the deployed URL once live.
-- **Dataset-exact dish wording:** `data/seed/dishes.json` preserves original dish names (`Veg Dum Biryani` vs `"paneer biryani"`); presentation-level variant grouping in `/restaurants/[id]` never alters database records or dish IDs.
+- **Gemini model availability:** `gemini-3.8-flash` (local `.env` default) experienced intermittent Google-side `503` high-demand spikes during testing; deployed Render uses `gemini-3.5-flash-lite`, which stayed stable across all 40 live evaluation intents.
+- **Optional bundle hygiene note:** While `https://twiggy-genie-api-c3s2.onrender.com` is baked into the Vercel bundle and used at runtime, the fallback literal `http://localhost:4000` in `apps/web/src/lib/api.ts` still appears in compiled client output.
+- **Dataset-exact dish wording:** `data/seed/dishes.json` preserves original dish names (and Pune has `0` veg biryani dishes); presentation-level variant grouping in `/restaurants/[id]` never alters database records or dish IDs.
+- **Scope note:** Optional G2/G3/bonus features are **not** claimed as implemented.
+- **Browser automation tooling:** Automated UI screenshots (`docs/screenshots/`) and `R063` variant click checks were performed via local headless Chrome CDP.
