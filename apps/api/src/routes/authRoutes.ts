@@ -17,6 +17,10 @@ import {
   registerUser,
   updateUserProfile,
 } from '../services/authService.js';
+import {
+  clearPreferenceMemory,
+  getPreferenceMemory,
+} from '../services/preferenceMemoryService.js';
 
 const AddressIdParamSchema = z.object({
   id: z.string().uuid(),
@@ -83,6 +87,24 @@ export function createAuthRouter(): Router {
       const input = UpdateProfileSchema.parse(req.body);
       const profile = await updateUserProfile(req.user!.id, input);
       res.status(200).json({ user: profile });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/profile/memory', requireAuth, async (req, res, next) => {
+    try {
+      const memory = await getPreferenceMemory(req.user!.id);
+      res.status(200).json({ memory });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/profile/memory/clear', requireAuth, async (req, res, next) => {
+    try {
+      const result = await clearPreferenceMemory(req.user!.id);
+      res.status(200).json(result);
     } catch (err) {
       next(err);
     }

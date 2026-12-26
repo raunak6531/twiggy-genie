@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   Clock,
   Flame,
+  History,
   Leaf,
   Paperclip,
   ReceiptText,
@@ -81,6 +82,7 @@ interface ChatMessage {
   };
   placedOrder?: OrderDetail;
   clarification?: string;
+  memoryUsed?: boolean;
   error?: string;
   streaming?: boolean;
 }
@@ -244,6 +246,13 @@ export function GenieChat() {
             if (event.type === 'message_start') {
               const cid = event.data.conversation_id;
               if (typeof cid === 'string') setConversationId(cid);
+              if (event.data.memory_used === true) {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantMsgId ? { ...m, memoryUsed: true } : m,
+                  ),
+                );
+              }
               return;
             }
 
@@ -371,8 +380,13 @@ export function GenieChat() {
             }
 
             if (event.type === 'done') {
+              const memUsed = event.data.memory_used === true;
               setMessages((prev) =>
-                prev.map((m) => (m.id === assistantMsgId ? { ...m, streaming: false } : m)),
+                prev.map((m) =>
+                  m.id === assistantMsgId
+                    ? { ...m, streaming: false, ...(memUsed ? { memoryUsed: true } : {}) }
+                    : m,
+                ),
               );
             }
           },
@@ -597,6 +611,12 @@ export function GenieChat() {
                         </svg>
                       </span>
                       <div className="min-w-0 max-w-[86%] flex-1">
+                        {msg.memoryUsed ? (
+                          <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#3D5940]/15 bg-[#E9EFE6] px-2.5 py-0.5 text-[10.5px] font-medium text-[#2E4631]">
+                            <History className="h-3 w-3" />
+                            Based on your past orders
+                          </p>
+                        ) : null}
                         {msg.text ? (
                           <div className="rounded-2xl rounded-tl-sm border border-[#252722]/8 bg-white px-4 py-3 text-[13.5px] leading-relaxed whitespace-pre-wrap text-[#252722] shadow-[0_1px_2px_rgba(23,36,29,0.03)]">
                             {renderRichInline(msg.text)}

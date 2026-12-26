@@ -13,6 +13,7 @@ import type {
   MenuDish,
   OrderDetail,
   OrderPreview,
+  PreferenceMemorySummary,
   RestaurantItem,
   UserAddress,
   UserProfile,
@@ -203,8 +204,20 @@ export const api = {
     allergens?: string[];
     city?: string;
     budget_limit?: number | null;
+    preference_memory_enabled?: boolean;
   }) {
     return request<{ user: UserProfile }>('/api/profile', { method: 'PATCH', body: input });
+  },
+
+  getPreferenceMemory() {
+    return request<{ memory: PreferenceMemorySummary }>('/api/profile/memory');
+  },
+
+  clearPreferenceMemory() {
+    return request<{ cleared: true; reset_at: string; memory: PreferenceMemorySummary }>(
+      '/api/profile/memory/clear',
+      { method: 'POST' },
+    );
   },
 
   listAddresses() {

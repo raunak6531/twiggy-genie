@@ -17,9 +17,21 @@ export interface UserProfile {
   allergens: string[];
   city: SupportedCity | string;
   budget_limit: number | null;
+  preference_memory_enabled?: boolean;
+  preference_memory_reset_at?: string | null;
   created_at: string;
   updated_at: string;
 }
+
+export type {
+  PreferenceMemoryCombo,
+  PreferenceMemoryConfidence,
+  PreferenceMemoryDish,
+  PreferenceMemoryIneligibleReason,
+  PreferenceMemoryLastOrder,
+  PreferenceMemoryRestaurant,
+  PreferenceMemorySummary,
+} from '@twiggy/shared';
 
 export interface UserAddress {
   id: string;

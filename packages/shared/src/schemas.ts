@@ -38,9 +38,93 @@ export const UpdateProfileSchema = z
     allergens: AllergenListSchema.optional(),
     city: CitySchema.optional(),
     budget_limit: z.number().int().positive().max(1_000_000).nullable().optional(),
+    preference_memory_enabled: z.boolean().optional(),
   })
   .strict();
 export type UpdateProfileInput = z.infer<typeof UpdateProfileSchema>;
+
+export type PreferenceMemoryConfidence = 'none' | 'low' | 'medium' | 'high';
+
+export type PreferenceMemoryIneligibleReason =
+  | 'UNAVAILABLE'
+  | 'RESTAURANT_CLOSED'
+  | 'CITY_MISMATCH'
+  | 'DIET_VIOLATION'
+  | 'ALLERGEN_CONFLICT'
+  | 'OVER_BUDGET'
+  | 'TOO_SPICY';
+
+export interface PreferenceMemoryDish {
+  dish_id: string;
+  name: string;
+  previously_named?: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  order_count: number;
+  total_quantity: number;
+  last_ordered_at: string;
+  score: number;
+  current_price: number | null;
+  veg_type: 'veg' | 'egg' | 'nonveg' | null;
+  jain_friendly: boolean | null;
+  spice_level: number | null;
+  allergens: string[];
+  eligible: boolean;
+  ineligible_reason?: PreferenceMemoryIneligibleReason;
+}
+
+export interface PreferenceMemoryRestaurant {
+  restaurant_id: string;
+  name: string;
+  city: string;
+  cuisine: string;
+  is_open: boolean;
+  order_count: number;
+  last_ordered_at: string;
+  score: number;
+  same_city: boolean;
+}
+
+export interface PreferenceMemoryCombo {
+  restaurant_id: string;
+  restaurant_name: string;
+  dish_ids: string[];
+  dish_names: string[];
+  order_count: number;
+  last_ordered_at: string;
+  current_estimated_total: number | null;
+  eligible: boolean;
+  ineligible_reason?: PreferenceMemoryIneligibleReason;
+}
+
+export interface PreferenceMemoryLastOrder {
+  order_id: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  cuisine: string;
+  dish_ids: string[];
+  dish_names: string[];
+  total: number;
+  avg_spice_level: number | null;
+  status: 'PLACED' | 'ACCEPTED' | 'PREPARING' | 'OUT_FOR_DELIVERY' | 'DELIVERED';
+  is_completed: boolean;
+  created_at: string;
+}
+
+export interface PreferenceMemorySummary {
+  enabled: boolean;
+  reset_at: string | null;
+  has_history: boolean;
+  confidence: PreferenceMemoryConfidence;
+  non_cancelled_orders_analyzed: number;
+  completed_orders_count: number;
+  in_flight_orders_count: number;
+  has_repeat_signal: boolean;
+  top_restaurants: PreferenceMemoryRestaurant[];
+  top_dishes: PreferenceMemoryDish[];
+  frequent_combos: PreferenceMemoryCombo[];
+  last_order: PreferenceMemoryLastOrder | null;
+}
 
 /**
  * Exact contract for POST /api/eval/token.

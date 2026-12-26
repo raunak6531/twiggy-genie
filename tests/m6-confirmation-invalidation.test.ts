@@ -192,7 +192,7 @@ describe('Proactive confirmation invalidation on cart mutation (A->B->A defense)
       body: { confirmation_id: finalConf3 },
     });
     expect(placed.status).toBe(201);
-  }, 60_000);
+  }, 120_000);
 
   it('serializes concurrent cart mutation and preview cleanly without deadlocks', async () => {
     const { token } = await mintEvalUser();

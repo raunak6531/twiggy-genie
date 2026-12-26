@@ -32,6 +32,8 @@ export interface UserProfile {
   allergens: string[];
   city: string;
   budget_limit: number | null;
+  preference_memory_enabled: boolean;
+  preference_memory_reset_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -166,6 +168,8 @@ function mapProfileRow(row: {
   allergens: string[];
   city: string;
   budget_limit: number | null;
+  preference_memory_enabled?: boolean;
+  preference_memory_reset_at?: Date | string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }): UserProfile {
@@ -179,6 +183,12 @@ function mapProfileRow(row: {
     allergens: row.allergens,
     city: row.city,
     budget_limit: row.budget_limit,
+    preference_memory_enabled: row.preference_memory_enabled ?? true,
+    preference_memory_reset_at: row.preference_memory_reset_at
+      ? row.preference_memory_reset_at instanceof Date
+        ? row.preference_memory_reset_at.toISOString()
+        : row.preference_memory_reset_at
+      : null,
     created_at: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
     updated_at: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,
   };
@@ -211,7 +221,7 @@ export async function registerUser(
     const userRes = await client.query(
       `INSERT INTO users (email, password_hash, full_name, role, is_eval, diet, allergens, city, budget_limit)
        VALUES ($1, $2, $3, 'user', false, $4, $5::text[], $6, $7)
-       RETURNING id, email, full_name, role, is_eval, diet, allergens, city, budget_limit, created_at, updated_at`,
+       RETURNING id, email, full_name, role, is_eval, diet, allergens, city, budget_limit, preference_memory_enabled, preference_memory_reset_at, created_at, updated_at`,
       [
         input.email,
         passwordHash,
@@ -280,10 +290,12 @@ export async function loginUser(
     allergens: string[];
     city: string;
     budget_limit: number | null;
+    preference_memory_enabled: boolean;
+    preference_memory_reset_at: Date | null;
     created_at: Date;
     updated_at: Date;
   }>(
-    `SELECT id, email, password_hash, full_name, role, is_eval, diet, allergens, city, budget_limit, created_at, updated_at
+    `SELECT id, email, password_hash, full_name, role, is_eval, diet, allergens, city, budget_limit, preference_memory_enabled, preference_memory_reset_at, created_at, updated_at
      FROM users
      WHERE email = $1`,
     [input.email],
@@ -321,7 +333,7 @@ export async function getUserProfile(
 ): Promise<UserProfile> {
   const db = client ?? requirePool(getPool());
   const res = await db.query(
-    `SELECT id, email, full_name, role, is_eval, diet, allergens, city, budget_limit, created_at, updated_at
+    `SELECT id, email, full_name, role, is_eval, diet, allergens, city, budget_limit, preference_memory_enabled, preference_memory_reset_at, created_at, updated_at
      FROM users
      WHERE id = $1`,
     [userId],
@@ -361,6 +373,10 @@ export async function updateUserProfile(
     values.push(input.budget_limit);
     updates.push(`budget_limit = $${values.length}`);
   }
+  if (input.preference_memory_enabled !== undefined) {
+    values.push(input.preference_memory_enabled);
+    updates.push(`preference_memory_enabled = $${values.length}`);
+  }
 
   if (updates.length === 0) {
     return getUserProfile(userId, pool);
@@ -373,7 +389,7 @@ export async function updateUserProfile(
     `UPDATE users
      SET ${updates.join(', ')}
      WHERE id = $${values.length}
-     RETURNING id, email, full_name, role, is_eval, diet, allergens, city, budget_limit, created_at, updated_at`,
+     RETURNING id, email, full_name, role, is_eval, diet, allergens, city, budget_limit, preference_memory_enabled, preference_memory_reset_at, created_at, updated_at`,
     values,
   );
   const row = res.rows[0];

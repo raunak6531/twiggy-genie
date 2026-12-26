@@ -1,6 +1,11 @@
 import { env } from '../config/env.js';
 import { AppError } from '../errors.js';
 import { getUserProfile } from '../services/authService.js';
+import {
+  detectPreferenceMemoryIntent,
+  formatPreferenceMemoryForPrompt,
+  getPreferenceMemory,
+} from '../services/preferenceMemoryService.js';
 import { parseConfirmationIntent } from './confirmationParser.js';
 import {
   extractConstraintsFromText,
@@ -68,6 +73,7 @@ export interface GenieTurnResult {
   estimated_cost_usd: number | null;
   pricing_note: string;
   latency_ms: number;
+  memory_used?: boolean;
 }
 
 async function withConversationLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
@@ -191,11 +197,6 @@ export async function runGenieTurn(params: {
     const turnNumber = loaded.nextTurnNumber;
     let stepIndex = 0;
 
-    emit('message_start', {
-      conversation_id: conv.id,
-      state: conv.state,
-    });
-
     // Extract & merge explicit constraints deterministically before Gemini sees the turn.
     const extracted = extractConstraintsFromText(params.message);
     const mergedConstraints = mergeConversationConstraints(
@@ -205,6 +206,26 @@ export async function runGenieTurn(params: {
     );
     conv = await updateConversationState(conv.id, params.userId, {
       active_constraints: mergedConstraints,
+    });
+
+    // Read-only advisory preference memory derived strictly from this user's own order history.
+    // Returns empty summary immediately when disabled or when the user has no eligible orders.
+    const preferenceMemory = await getPreferenceMemory(params.userId, {
+      constraintDiet: conv.active_constraints.diet ?? null,
+      constraintAllergens: conv.active_constraints.excluded_allergens,
+      explicitMaxPrice: conv.active_constraints.max_price ?? null,
+      explicitMaxTotal: conv.active_constraints.max_total ?? null,
+      explicitMaxSpice: conv.active_constraints.max_spice ?? null,
+    });
+    const preferenceMemoryBlock = formatPreferenceMemoryForPrompt(preferenceMemory);
+    const memoryUsed =
+      Boolean(preferenceMemoryBlock) && detectPreferenceMemoryIntent(params.message);
+
+    emit('message_start', {
+      conversation_id: conv.id,
+      state: conv.state,
+      memory_used: memoryUsed,
+      memory_confidence: preferenceMemory.confidence,
     });
 
     // Persist user_input step (never stores JWTs or API keys).
@@ -359,6 +380,8 @@ export async function runGenieTurn(params: {
           activeConstraints: conv.active_constraints,
           allowHighValueConfirmThisTurn,
           allowPlaceOrderThisTurn,
+          preferenceMemoryBlock,
+          preferenceMemoryConfidence: preferenceMemory.confidence,
         });
 
         modelCalls += 1;
@@ -685,6 +708,7 @@ export async function runGenieTurn(params: {
         model: adapter.modelName,
         model_calls: modelCalls,
         tool_calls: toolTrace.length,
+        memory_used: memoryUsed,
         usage: totalUsage,
         ...costInfo,
         latency_ms: latencyMs,
@@ -699,6 +723,7 @@ export async function runGenieTurn(params: {
         is_mock_model: adapter.isMock,
         model_calls: modelCalls,
         tool_calls: toolTrace.length,
+        memory_used: memoryUsed,
         usage: totalUsage,
         ...costInfo,
         latency_ms: latencyMs,
