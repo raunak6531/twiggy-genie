@@ -6,10 +6,14 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowUpRight,
   Clock,
+  Flame,
   Leaf,
   Paperclip,
+  ReceiptText,
   ShieldAlert,
+  ShieldCheck,
   ShieldOff,
+  Sparkles,
   Wallet,
 } from 'lucide-react';
 import {
@@ -81,12 +85,28 @@ interface ChatMessage {
   streaming?: boolean;
 }
 
-const SUGGESTION_PROMPTS = [
-  'Find me something spicy under ₹300, vegetarian, no peanuts, within 30 minutes.',
-  'Show top-rated South Indian restaurants open now.',
-  'Get me a light Jain lunch without gluten.',
-  'Track my most recent order.',
-];
+const SUGGESTION_CARDS = [
+  {
+    eyebrow: 'Under ₹300 · 30 min',
+    prompt: 'Find me something spicy under ₹300, vegetarian, no peanuts, within 30 minutes.',
+    icon: Flame,
+  },
+  {
+    eyebrow: 'Top-rated nearby',
+    prompt: 'Show top-rated South Indian restaurants open now.',
+    icon: Sparkles,
+  },
+  {
+    eyebrow: 'Strict dietary',
+    prompt: 'Get me a light Jain lunch without gluten.',
+    icon: Leaf,
+  },
+  {
+    eyebrow: 'Live tracking',
+    prompt: 'Track my most recent order.',
+    icon: ReceiptText,
+  },
+] as const;
 
 export function GenieChat() {
   const router = useRouter();
@@ -390,81 +410,156 @@ export function GenieChat() {
 
   return (
     <AppShell onNewChat={startNewChat}>
-      <div className="relative flex min-h-[calc(100vh-3.5rem)] flex-col overflow-hidden">
-        {/* Subtle editorial overhead food photography on warm porcelain canvas */}
-        <div className="pointer-events-none absolute right-0 top-0 h-[250px] w-full max-w-[680px] opacity-30 sm:h-[310px] sm:opacity-95">
-          <Image
-            src="/images/hero-editorial.jpg"
-            alt=""
-            fill
-            priority
-            sizes="(max-width: 1024px) 100vw, 680px"
-            className="object-cover object-right-top"
-          />
-          <div className="absolute inset-0 bg-[#F2EFE7]/45 sm:bg-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#F2EFE7] via-[#F2EFE7]/75 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#F2EFE7] via-[#F2EFE7]/20 to-transparent" />
-        </div>
-
-        {/* Scrollable Conversation Area */}
-        <div className="relative z-10 mx-auto flex w-full max-w-[760px] flex-1 flex-col px-5 pt-10 pb-24 sm:px-8 md:pb-6">
-          <div className={messages.length === 0 ? 'my-auto py-8' : 'mb-8'}>
-            <h1 className="font-editorial text-[42px] leading-[1.06] tracking-[-0.015em] text-[#252722] sm:text-[54px]">
-              Hi {firstName},
-              <br />
-              What sounds{' '}
-              <span className="italic text-[#C96D4D]">good</span> today?
-            </h1>
-            <p className="mt-3 text-sm text-[#5D6157]">
-              Your AI food assistant, powered by Twiggy MCP &amp; Gemini.
-            </p>
-
-            {!user && !authLoading ? (
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <Link
-                  href="/login"
-                  className="rounded-xl bg-[#17241D] px-5 py-2.5 text-sm font-medium text-[#F2EFE7] transition hover:bg-[#203128]"
-                >
-                  Sign in to order
-                </Link>
-                <Link
-                  href="/register"
-                  className="rounded-xl border border-[#252722]/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-[#252722] transition hover:bg-white"
-                >
-                  Create account
-                </Link>
-                <Link
-                  href="/discover"
-                  className="px-2 py-2 text-sm font-medium text-[#C96D4D] underline-offset-4 hover:underline"
-                >
-                  Explore menus →
-                </Link>
+      <div className="relative flex min-h-[calc(100vh-3.75rem)] flex-col">
+        {/* Compact active conversation header — hero steps aside once chat begins */}
+        {messages.length > 0 ? (
+          <div className="sticky top-[57px] z-20 border-b border-[#252722]/7 bg-[#F2EFE7]/92 px-5 py-2.5 backdrop-blur-sm sm:px-8">
+            <div className="mx-auto flex w-full max-w-[740px] items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#17241D]">
+                  <Sparkles className="h-3 w-3 text-[#C96D4D]" />
+                </span>
+                <p className="truncate text-xs font-medium text-[#252722]">
+                  Genie concierge
+                  <span className="ml-2 font-normal text-[#787D72]">
+                    {user?.city ? `· ${user.city}` : ''}
+                    {effectiveDiet ? ` · ${effectiveDiet === 'veg' ? 'Vegetarian' : effectiveDiet}` : ''}
+                  </span>
+                </p>
               </div>
-            ) : null}
-
-            {messages.length === 0 && user ? (
-              <div className="mt-7 grid gap-2 sm:grid-cols-2">
-                {SUGGESTION_PROMPTS.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => void sendMessage(prompt)}
-                    className="rounded-xl border border-[#252722]/10 bg-white/80 px-4 py-3 text-left text-xs leading-relaxed text-[#252722] backdrop-blur-sm transition duration-150 hover:border-[#C96D4D]/45 hover:bg-white"
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+              <button
+                type="button"
+                onClick={startNewChat}
+                className="shrink-0 rounded-lg border border-[#252722]/12 bg-white px-2.5 py-1 text-[11px] font-medium text-[#565A50] transition hover:border-[#252722]/25 hover:text-[#252722]"
+              >
+                New chat
+              </button>
+            </div>
           </div>
+        ) : null}
+
+        {/* Scrollable Conversation / Welcome Area */}
+        <div className="relative z-10 mx-auto flex w-full max-w-[880px] flex-1 flex-col px-4 pt-3.5 pb-4 sm:px-8 sm:pt-5 lg:pt-4 lg:pb-2">
+          {messages.length === 0 ? (
+            <div className="my-auto py-0.5 sm:py-1.5">
+              {/* Editorial split hero — ~58% text / ~42% imagery with ONE responsive Image node */}
+              <div className="grid items-stretch overflow-hidden rounded-[22px] border border-[#252722]/10 bg-white shadow-[var(--shadow-card)] lg:grid-cols-[1.38fr_1fr]">
+                <div className="flex flex-col justify-between p-4 sm:p-6 lg:px-7 lg:py-6">
+                  <div>
+                    <p className="inline-flex items-center gap-1.5 text-[10.5px] font-medium uppercase tracking-[0.16em] text-[#A65134]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#C96D4D]" />
+                      Twiggy Genie{user?.city ? ` · ${user.city}` : ''}
+                    </p>
+                    <h1 className="font-editorial mt-2 text-balance text-[28px] leading-[1.12] text-[#17241D] sm:text-[35px] lg:text-[34px] min-[1380px]:text-[42px]">
+                      Hi {firstName}, what sounds{' '}
+                      <span className="italic text-[#C96D4D]">good</span> today?
+                    </h1>
+                    <p className="mt-2.5 max-w-[44ch] text-[13px] leading-relaxed text-[#565A50] sm:text-[13.5px]">
+                      Order from local kitchens using plain language — every recommendation is
+                      checked live against your diet, allergens, budget, and delivery window.
+                    </p>
+                  </div>
+
+                  {!user && !authLoading ? (
+                    <div className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-5 sm:gap-3">
+                      <Link
+                        href="/login"
+                        className="inline-flex min-h-[42px] items-center rounded-xl bg-[#17241D] px-5 py-2.5 text-sm font-medium text-[#F2EFE7] transition hover:bg-[#203128]"
+                      >
+                        Sign in to order
+                      </Link>
+                      <Link
+                        href="/register"
+                        className="inline-flex min-h-[42px] items-center rounded-xl border border-[#252722]/14 bg-[#F7F5F0] px-5 py-2.5 text-sm font-medium text-[#252722] transition hover:bg-[#EAE4D8]"
+                      >
+                        Create account
+                      </Link>
+                      <Link
+                        href="/discover"
+                        className="px-2 py-2 text-sm font-medium text-[#A65134] underline-offset-4 hover:underline"
+                      >
+                        Explore menus →
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[#252722]/8 pt-3 text-[11px] text-[#565A50] lg:mt-5 lg:pt-3.5 lg:text-[11.5px]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <ShieldCheck className="h-3.5 w-3.5 text-[#2E4631]" />
+                        Diet &amp; allergen enforced
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 text-[#C96D4D]" />
+                        Live MCP ordering tools
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <ReceiptText className="h-3.5 w-3.5 text-[#565A50]" />
+                        Confirm before placing
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Single responsive editorial food photo slot (compact strip on mobile, ~42% right column on desktop) */}
+                <div className="relative h-[92px] overflow-hidden bg-[#17241D] sm:h-[120px] lg:h-auto lg:min-h-[224px]">
+                  <Image
+                    src="/images/hero-editorial.jpg"
+                    alt="Roasted heirloom tomatoes with fresh basil in a ceramic bowl"
+                    fill
+                    priority
+                    sizes="(max-width: 1023px) 100vw, 420px"
+                    className="origin-top-right scale-[1.12] object-cover object-[96%_18%]"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#17241D]/88 via-[#17241D]/40 to-transparent px-4 py-2.5 lg:p-5">
+                    <p className="hidden text-[10px] font-medium uppercase tracking-[0.14em] text-[#D9E1D5] lg:block">
+                      Curated · Verified
+                    </p>
+                    <p className="text-[11px] font-medium leading-snug text-[#F2EFE7] lg:font-editorial lg:mt-1 lg:text-[17px]">
+                      Thoughtful ordering, backed by server-side safety.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Purposeful 2×2 starter prompt cards */}
+              {user ? (
+                <div className="mt-3 lg:mt-3.5">
+                  <p className="mb-1.5 px-1 text-[10.5px] font-medium uppercase tracking-[0.14em] text-[#787D72] lg:mb-2">
+                    Try asking Genie
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2 sm:gap-2.5">
+                    {SUGGESTION_CARDS.map(({ eyebrow, prompt, icon: Icon }) => (
+                      <button
+                        key={prompt}
+                        type="button"
+                        onClick={() => void sendMessage(prompt)}
+                        className="group flex items-start gap-2.5 rounded-2xl border border-[#252722]/10 bg-white px-3 py-2.5 text-left transition duration-150 hover:-translate-y-0.5 hover:border-[#C96D4D]/45 hover:shadow-[var(--shadow-card)] sm:gap-3 sm:px-3.5 sm:py-2.5"
+                      >
+                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F7F5F0] text-[#C96D4D] transition group-hover:bg-[#F4E6DF] sm:h-8 sm:w-8">
+                          <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[10px] font-medium uppercase tracking-[0.1em] text-[#787D72] sm:text-[10.5px]">
+                            {eyebrow}
+                          </span>
+                          <span className="mt-0.5 block text-[12.5px] leading-snug text-[#252722] sm:text-[13px]">
+                            {prompt}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           {loadingConv ? (
-            <div className="space-y-3 py-6">
-              <div className="ml-auto h-12 w-2/3 animate-pulse rounded-2xl bg-[#E8E3D7]" />
-              <div className="h-20 w-3/4 animate-pulse rounded-2xl bg-white/80" />
+            <div className="mx-auto w-full max-w-[740px] space-y-3 py-6">
+              <div className="ml-auto h-12 w-2/3 animate-pulse rounded-2xl bg-[#E7E1D4]" />
+              <div className="h-20 w-3/4 animate-pulse rounded-2xl bg-white/85" />
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="mx-auto w-full max-w-[740px] space-y-5">
               {messages.map((msg) => (
                 <div key={msg.id}>
                   {msg.role === 'user' ? (
@@ -641,12 +736,13 @@ export function GenieChat() {
           <div ref={endRef} />
         </div>
 
-        {/* Sticky Constraint Pills + Composer */}
-        <div className="sticky bottom-14 z-20 mx-auto w-full max-w-[760px] bg-gradient-to-t from-[#F2EFE7] via-[#F2EFE7] via-75% to-transparent px-5 pt-5 pb-4 md:bottom-0 sm:px-8">
+        {/* Sticky Constraint Pills + Refined Composer (clear flow spacing on mobile & laptop) */}
+        <div className="sticky bottom-14 z-20 mt-auto w-full bg-gradient-to-t from-[#F2EFE7] via-[#F2EFE7] via-86% to-transparent px-4 pt-3 pb-3 md:bottom-0 sm:px-8 lg:pt-3.5 lg:pb-3.5">
+          <div className="mx-auto w-full max-w-[880px]">
           {user ? (
-            <div className="mb-2.5 flex flex-wrap items-center gap-2">
+            <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
               {effectiveDiet ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D9E1D5]/85 px-3 py-1 text-[11px] font-medium capitalize text-[#2E4631]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2E4631]/12 bg-[#E9EFE6] px-2.5 py-1 text-[11px] font-medium capitalize text-[#2E4631]">
                   <Leaf className="h-3 w-3" />
                   {effectiveDiet === 'veg' ? 'Vegetarian' : effectiveDiet}
                 </span>
@@ -654,41 +750,41 @@ export function GenieChat() {
               {effectiveAllergens.map((allergen) => (
                 <span
                   key={allergen}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#F4E5DE] px-3 py-1 text-[11px] font-medium capitalize text-[#85402A]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#C96D4D]/22 bg-[#F4E6DF] px-2.5 py-1 text-[11px] font-medium capitalize text-[#85402A]"
                 >
                   <ShieldOff className="h-3 w-3" />
-                  No {allergen}
+                  No {allergen.replace('_', ' ')}
                 </span>
               ))}
               {activeMaxTotal ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8E3D7] px-3 py-1 text-[11px] font-medium tabular-nums text-[#252722]">
-                  <Wallet className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#252722]/10 bg-white/85 px-2.5 py-1 text-[11px] font-medium tabular-nums text-[#252722]">
+                  <Wallet className="h-3 w-3 text-[#787D72]" />
                   Under {formatInr(activeMaxTotal)}
                 </span>
               ) : null}
               {activeEta ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8E3D7] px-3 py-1 text-[11px] font-medium text-[#252722]">
-                  <Clock className="h-3 w-3" />
-                  {activeEta} Min
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#252722]/10 bg-white/85 px-2.5 py-1 text-[11px] font-medium tabular-nums text-[#252722]">
+                  <Clock className="h-3 w-3 text-[#787D72]" />
+                  {activeEta} min
                 </span>
               ) : null}
             </div>
           ) : null}
 
           {composerError ? (
-            <p className="mb-2 rounded-lg bg-[#F4E5DE] px-3 py-1.5 text-xs text-[#85402A]">
+            <p className="mb-2 rounded-lg border border-[#C96D4D]/25 bg-[#F4E6DF] px-3 py-1.5 text-xs text-[#85402A]">
               {composerError}
             </p>
           ) : null}
 
           <form
             onSubmit={handleSubmit}
-            className="flex items-center gap-2 rounded-2xl border border-[#252722]/12 bg-white px-3.5 py-2 shadow-[0_2px_10px_rgba(23,36,29,0.05)] focus-within:border-[#252722]/30"
+            className="flex items-center gap-2 rounded-2xl border border-[#252722]/12 bg-white px-3 py-2 shadow-[var(--shadow-composer)] transition focus-within:border-[#C96D4D]/55"
           >
             <button
               type="button"
               onClick={() => router.push('/discover')}
-              className="rounded-lg p-1.5 text-[#82867C] transition hover:bg-[#F2EFE7] hover:text-[#252722]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#787D72] transition hover:bg-[#F7F5F0] hover:text-[#252722]"
               title="Browse restaurants"
               aria-label="Browse restaurants"
             >
@@ -703,17 +799,18 @@ export function GenieChat() {
                 user ? "Tell Genie what you're craving..." : 'Sign in to chat with Genie...'
               }
               disabled={isStreaming}
-              className="min-w-0 flex-1 bg-transparent py-1.5 text-sm text-[#252722] placeholder:text-[#82867C] focus:outline-none disabled:opacity-60"
+              className="min-w-0 flex-1 bg-transparent py-2 text-[14px] text-[#252722] placeholder:text-[#787D72] focus:outline-none disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={isStreaming || !draft.trim()}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#17241D] text-[#F2EFE7] transition duration-150 hover:bg-[#203128] disabled:opacity-40"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#17241D] text-[#F2EFE7] transition duration-150 hover:bg-[#203128] disabled:opacity-35"
               aria-label="Send message"
             >
-              <ArrowUpRight className="h-4 w-4" />
+              <ArrowUpRight className="h-[18px] w-[18px]" />
             </button>
           </form>
+          </div>
         </div>
       </div>
     </AppShell>

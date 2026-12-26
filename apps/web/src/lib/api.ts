@@ -485,12 +485,14 @@ export async function wakeBackendWithBackoff(options: {
   onWaking?: (attempt: number) => void;
   maxAttempts?: number;
 }): Promise<boolean> {
-  const maxAttempts = options.maxAttempts ?? 6;
-  const delaysMs = [0, 2000, 4000, 6000, 8000, 10000];
+  // Generous bounded wake window (~75–90s) so Render Free cold starts (30–60s)
+  // never prematurely display an Offline error. Only safe GET /health is retried.
+  const maxAttempts = options.maxAttempts ?? 9;
+  const delaysMs = [0, 3000, 5000, 6000, 7000, 8000, 9000, 10000, 12000];
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     if (options.signal?.aborted) return false;
-    const waitMs = delaysMs[Math.min(attempt - 1, delaysMs.length - 1)] ?? 10000;
+    const waitMs = delaysMs[Math.min(attempt - 1, delaysMs.length - 1)] ?? 12000;
     if (waitMs > 0) {
       options.onWaking?.(attempt);
       await new Promise<void>((resolve) => {
@@ -507,7 +509,7 @@ export async function wakeBackendWithBackoff(options: {
     }
     if (options.signal?.aborted) return false;
 
-    const result = await checkBackendHealth(6000, options.signal);
+    const result = await checkBackendHealth(8000, options.signal);
     if (result.ok) return true;
     if (attempt === 1) options.onWaking?.(attempt);
   }

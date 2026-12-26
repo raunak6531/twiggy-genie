@@ -1,43 +1,89 @@
 @import 'tailwindcss';
 
 @theme inline {
+  /* Core brand palette */
   --color-evergreen: #17241d;
   --color-evergreen-soft: #203128;
   --color-evergreen-muted: #2d4237;
   --color-porcelain: #f2efe7;
-  --color-porcelain-deep: #e8e3d7;
+  --color-porcelain-soft: #f7f5f0;
+  --color-porcelain-deep: #e7e1d4;
   --color-graphite: #252722;
-  --color-graphite-muted: #5d6157;
-  --color-graphite-subtle: #82867c;
+  --color-graphite-muted: #565a50;
+  --color-graphite-subtle: #787d72;
   --color-copper: #c96d4d;
-  --color-copper-soft: #f4e5de;
+  --color-copper-deep: #a65134;
+  --color-copper-soft: #f4e6df;
   --color-sage: #d9e1d5;
-  --color-sage-deep: #3d5940;
+  --color-sage-soft: #e9efe6;
+  --color-sage-deep: #2e4631;
   --color-pure: #ffffff;
 
+  /* Typography */
   --font-sans: var(--font-geist-sans), 'Geist', system-ui, -apple-system, sans-serif;
-  --font-serif: var(--font-instrument-serif), 'Instrument Serif', Georgia, serif;
+  --font-serif: var(--font-dm-serif-display), 'DM Serif Display', Georgia, serif;
 }
 
 :root {
   color-scheme: light;
-  --bg-canvas: #f2efe7;
-  --bg-sidebar: #17241d;
-  --bg-surface: #ffffff;
+
+  /* Surfaces */
+  --surface-canvas: #f2efe7;
+  --surface-subtle: #f7f5f0;
+  --surface-card: #ffffff;
+  --surface-inset: #eae4d8;
+  --surface-evergreen: #17241d;
+  --surface-evergreen-soft: #203128;
+
+  /* Text */
   --text-primary: #252722;
-  --text-secondary: #5d6157;
+  --text-secondary: #565a50;
+  --text-muted: #787d72;
+  --text-on-dark: #f2efe7;
+
+  /* Borders */
+  --border-hairline: rgba(37, 39, 34, 0.07);
+  --border-subtle: rgba(37, 39, 34, 0.11);
+  --border-strong: rgba(37, 39, 34, 0.22);
+  --border-focus: rgba(201, 109, 77, 0.55);
+
+  /* Radii */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+
+  /* Restrained editorial shadows */
+  --shadow-card: 0 1px 2px rgba(23, 36, 29, 0.04), 0 4px 16px -6px rgba(23, 36, 29, 0.06);
+  --shadow-elevated: 0 2px 6px rgba(23, 36, 29, 0.05), 0 10px 28px -10px rgba(23, 36, 29, 0.1);
+  --shadow-composer: 0 2px 8px rgba(23, 36, 29, 0.05), 0 8px 24px -12px rgba(23, 36, 29, 0.12);
+
+  /* Spacing rhythm */
+  --space-panel: 1.25rem;
+  --space-section: 2rem;
+
+  /* Legacy aliases for existing screens */
+  --bg-canvas: var(--surface-canvas);
+  --bg-sidebar: var(--surface-evergreen);
+  --bg-surface: var(--surface-card);
   --accent-copper: #c96d4d;
   --accent-sage: #d9e1d5;
-  --border-subtle: rgba(37, 39, 34, 0.1);
 }
 
 html,
 body {
-  background-color: var(--bg-canvas);
+  background-color: var(--surface-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Consistent accessible focus indicator */
+:focus-visible {
+  outline: 2px solid rgba(201, 109, 77, 0.65);
+  outline-offset: 2px;
 }
 
 /* Subtle custom scrollbars for refined editorial panels */
@@ -51,7 +97,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(37, 39, 34, 0.16);
+  background: rgba(37, 39, 34, 0.15);
   border-radius: 9999px;
 }
 
@@ -59,8 +105,11 @@ body {
   background: rgba(37, 39, 34, 0.28);
 }
 
+/* Editorial display font helper (DM Serif Display — balanced, warm, never squeezed) */
 .font-editorial {
   font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.005em;
 }
 
 .tabular-nums {

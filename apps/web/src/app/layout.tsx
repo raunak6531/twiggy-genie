@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Geist, Instrument_Serif } from 'next/font/google';
+import { DM_Serif_Display, Geist } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { Providers } from '@/components/Providers';
 import './globals.css';
@@ -10,11 +10,11 @@ const geistSans = Geist({
   display: 'swap',
 });
 
-const instrumentSerif = Instrument_Serif({
+const dmSerifDisplay = DM_Serif_Display({
   subsets: ['latin'],
   weight: ['400'],
   style: ['normal', 'italic'],
-  variable: '--font-instrument-serif',
+  variable: '--font-dm-serif-display',
   display: 'swap',
 });
 
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${instrumentSerif.variable}`}>
+    <html lang="en" className={`${geistSans.variable} ${dmSerifDisplay.variable}`}>
       <body className="min-h-screen bg-[#F2EFE7] font-sans text-[#252722] antialiased">
         <Providers>{children}</Providers>
       </body>

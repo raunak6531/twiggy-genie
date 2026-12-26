@@ -21,54 +21,78 @@ export function CartPanel({ compact = false }: { compact?: boolean }) {
 
   return (
     <div
-      className={`flex h-full flex-col rounded-2xl border border-[#252722]/8 bg-white shadow-[0_1px_3px_rgba(23,36,29,0.04)] ${
+      className={`flex h-full flex-col rounded-2xl border border-[#252722]/10 bg-white shadow-[var(--shadow-card)] ${
         compact ? 'p-4' : 'p-5'
       }`}
     >
-      <div className="flex items-center justify-between border-b border-[#252722]/8 pb-3.5">
-        <h2 className="font-editorial text-[26px] leading-none text-[#252722]">Your Order</h2>
-        <span className="inline-flex items-center gap-1.5 text-xs text-[#5D6157]">
-          <ShoppingBag className="h-4 w-4 text-[#252722]" />
+      <div className="flex items-center justify-between border-b border-dashed border-[#252722]/15 pb-3.5">
+        <div>
+          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#787D72]">
+            Live Receipt
+          </p>
+          <h2 className="font-editorial mt-0.5 text-[24px] leading-tight text-[#252722]">
+            Your Order
+          </h2>
+        </div>
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#252722]/10 bg-[#F7F5F0] px-2.5 text-xs font-medium tabular-nums text-[#252722]">
+          <ShoppingBag className="h-3.5 w-3.5 text-[#565A50]" />
           {cart?.item_count ?? 0}
         </span>
       </div>
 
       {!user ? (
         <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F2EFE7] text-[#5D6157]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#252722]/8 bg-[#F7F5F0] text-[#565A50]">
             <ShoppingBag className="h-5 w-5" />
           </div>
-          <p className="mt-3 text-sm font-medium text-[#252722]">Sign in to start ordering</p>
-          <p className="mt-1 max-w-[200px] text-xs text-[#82867C]">
-            Your live cart stays synced with dietary and allergen guardrails.
+          <p className="font-editorial mt-4 text-xl text-[#252722]">Table for one?</p>
+          <p className="mt-1.5 max-w-[220px] text-xs leading-relaxed text-[#787D72]">
+            Sign in to sync your live bag with dietary, allergen, and budget guardrails.
           </p>
           <Link
             href="/login"
-            className="mt-4 rounded-xl bg-[#17241D] px-4 py-2 text-xs font-medium text-[#F2EFE7] transition hover:bg-[#203128]"
+            className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[#17241D] px-4 py-2.5 text-xs font-medium text-[#F2EFE7] transition hover:bg-[#203128]"
           >
             Sign in
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       ) : loading && !cart ? (
-        <div className="mt-4 space-y-3">
-          <div className="h-14 animate-pulse rounded-xl bg-[#F2EFE7]" />
-          <div className="h-20 animate-pulse rounded-xl bg-[#F2EFE7]" />
+        <div className="mt-5 space-y-3">
+          <div className="h-16 animate-pulse rounded-xl bg-[#F2EFE7]" />
+          <div className="h-24 animate-pulse rounded-xl bg-[#F7F5F0]" />
+          <div className="h-12 animate-pulse rounded-xl bg-[#F2EFE7]" />
         </div>
       ) : !cart || cart.items.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F2EFE7] text-[#82867C]">
-            <Utensils className="h-5 w-5" />
+        <div className="flex flex-1 flex-col justify-between py-6">
+          <div className="flex flex-1 flex-col items-center justify-center text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#252722]/10 bg-[#F7F5F0] text-[#C96D4D]">
+              <Utensils className="h-5 w-5" />
+            </div>
+            <p className="font-editorial mt-4 text-[22px] leading-snug text-[#252722]">
+              Your bag is empty
+            </p>
+            <p className="mt-1.5 max-w-[220px] text-xs leading-relaxed text-[#787D72]">
+              Ask Genie for curated dishes or browse open kitchens in{' '}
+              <span className="font-medium text-[#252722]">{user.city}</span>.
+            </p>
+            <Link
+              href="/discover"
+              className="mt-5 inline-flex items-center gap-1.5 rounded-xl border border-[#252722]/12 bg-[#F7F5F0] px-4 py-2 text-xs font-medium text-[#252722] transition hover:border-[#C96D4D]/45 hover:bg-[#F4E6DF]/50"
+            >
+              Explore kitchens
+              <ArrowRight className="h-3.5 w-3.5 text-[#C96D4D]" />
+            </Link>
           </div>
-          <p className="mt-3 text-sm font-medium text-[#252722]">Your bag is empty</p>
-          <p className="mt-1 max-w-[210px] text-xs text-[#82867C]">
-            Ask Genie for recommendations or explore restaurants in {user.city}.
-          </p>
-          <Link
-            href="/discover"
-            className="mt-4 text-xs font-medium text-[#C96D4D] underline-offset-4 hover:underline"
-          >
-            Browse restaurants →
-          </Link>
+
+          <div className="mt-6 rounded-xl border border-[#3D5940]/15 bg-[#E9EFE6]/70 px-3.5 py-3 text-[11px] leading-relaxed text-[#2E4631]">
+            <p className="font-semibold">Active safety checks</p>
+            <p className="mt-0.5 capitalize">
+              {user.diet === 'veg' ? 'Vegetarian' : user.diet}
+              {user.allergens.length > 0 ? ` · ${user.allergens.join(', ')}-free` : ''}
+              {user.budget_limit ? ` · Pref. ${formatInr(user.budget_limit)}` : ''}
+            </p>
+          </div>
         </div>
       ) : (
         <>
@@ -197,8 +221,8 @@ export function CartPanel({ compact = false }: { compact?: boolean }) {
               <dd className="tabular-nums">{formatInr(cart.tax)}</dd>
             </div>
             <div className="flex items-baseline justify-between pt-2">
-              <dt className="font-editorial text-xl text-[#252722]">Total</dt>
-              <dd className="font-editorial tabular-nums text-[28px] leading-none text-[#252722]">
+              <dt className="font-editorial text-lg text-[#252722]">Total</dt>
+              <dd className="text-[22px] font-semibold leading-none tabular-nums text-[#17241D]">
                 {formatInr(cart.total)}
               </dd>
             </div>
